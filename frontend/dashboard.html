@@ -1,0 +1,2352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIEM Asset Validation Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* CSS Variables - Titan Gold Theme (Default) */
+        :root {
+            --bg-color: #fffaf0;
+            --bg-gradient-start: #fffaf0;
+            --bg-gradient-end: #f5e6d3;
+            --container-bg: #fffaf0;
+            --text-color: #2b2b2b;
+            --text-primary: #2c3e50;
+            --text-secondary: #5a5a5a;
+            --accent-color: #d4af37;
+            --accent-hover: #b8941f;
+            --accent-active: #a0821a;
+            --card-bg: rgba(255, 248, 220, 0.65);
+            --card-border: rgba(212, 175, 55, 0.3);
+            --header-border: #d4af37;
+            --table-header-bg: #f8e7b5;
+            --table-header-text: #2c3e50;
+            --hover-highlight: #fff8dc;
+            --table-row-hover: #fff8dc;
+            --button-bg: #d4af37;
+            --button-hover: #b8941f;
+            --button-active: #a0821a;
+            --select-border: #d4af37;
+            --select-focus: #b8941f;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--container-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+        }
+
+        @keyframes fadeInPage {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #dashboard {
+            animation: fadeInPage 0.5s ease-out;
+        }
+
+        /* Shimmer Loading Effect */
+        @keyframes shimmer {
+            0% {
+                background-position: -1000px 0;
+            }
+            100% {
+                background-position: 1000px 0;
+            }
+        }
+
+        .shimmer {
+            background: linear-gradient(90deg, #f3f3f3 25%, #e6e6e6 50%, #f3f3f3 75%);
+            background-size: 1000px 100%;
+            animation: shimmer 1.2s infinite;
+            border-radius: 8px;
+        }
+
+        .shimmer-card {
+            height: 120px;
+            margin-bottom: 20px;
+        }
+
+        .shimmer-chart {
+            height: 300px;
+        }
+
+        .shimmer-table {
+            height: 400px;
+        }
+
+        .shimmer-hidden {
+            display: none;
+        }
+
+        header {
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            color: var(--text-primary);
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1em;
+        }
+
+        /* Dashboard Header */
+        .dashboard-header {
+            text-align: center;
+            padding: 28px 0;
+            background: linear-gradient(90deg, #1e293b, #0f172a);
+            border-bottom: 3px solid #d4af37;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .dashboard-header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+            color: #d4af37; /* Titan Gold */
+            letter-spacing: 1px;
+        }
+
+        .header-subtitle {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #cbd5e1;
+            font-weight: 400;
+        }
+
+        /* Netwrix Info Icon */
+        .netwrix-info-icon {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #d4af37;
+            color: white;
+            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .netwrix-info-icon:hover {
+            background: #b8941f;
+            transform: scale(1.1);
+        }
+
+        .netwrix-tooltip {
+            position: absolute;
+            background: white;
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 13px;
+            font-weight: 400;
+            color: #333;
+            min-width: 200px;
+            max-width: 260px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none;
+            top: 24px;
+            left: 0;
+            display: block;
+            white-space: normal;
+            line-height: 1.5;
+            word-wrap: break-word;
+            text-align: left;
+        }
+
+        .netwrix-tooltip.show {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #c33;
+        }
+
+        .summary-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 40px;
+        }
+
+        .summary-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .summary-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .summary-card-title {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 15px;
+        }
+
+        .summary-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .summary-label {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+
+        .summary-value {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .summary-row .label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+
+        .summary-row .value {
+            font-weight: 600;
+            min-width: 50px;
+            text-align: right;
+            color: #2c3e50;
+        }
+
+        .info-icon {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            line-height: 16px;
+            text-align: center;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 6px;
+            vertical-align: middle;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+
+        .info-icon:hover {
+            background: #764ba2;
+        }
+
+        .reason-popup {
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            padding: 10px;
+            min-width: 200px;
+            z-index: 1000;
+            font-size: 0.85em;
+            color: #2c3e50;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        .reason-popup.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .reason-popup-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #667eea;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 6px;
+        }
+
+        .reason-popup-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .reason-popup-item:last-child {
+            border-bottom: none;
+        }
+
+        .reason-popup-count {
+            font-weight: 600;
+            color: #d32f2f;
+        }
+
+        .reason-link {
+            cursor: pointer;
+            color: #667eea;
+            text-decoration: none;
+            transition: color 0.2s ease, text-decoration 0.2s ease;
+            display: inline-block;
+        }
+
+        .reason-link:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .chart-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .chart-container:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .chart-title {
+            text-align: center;
+            font-size: 1.3em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 15px;
+        }
+
+        .reason-chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .reason-chart-header h4 {
+            margin: 0;
+            font-size: 1.3em;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .reason-filter {
+            font-size: 12px;
+            padding: 2px 6px;
+            height: 26px;
+            width: 110px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+        }
+
+        .reason-filter:hover {
+            border-color: var(--accent-color);
+        }
+
+        .reason-filter:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 300px;
+        }
+
+        .table-section {
+            margin-top: 40px;
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .table-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .table-counter {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            font-weight: 500;
+            margin-left: auto;
+            margin-right: 15px;
+        }
+
+        .export-button {
+            padding: 8px 16px;
+            background: var(--button-bg);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .export-button:hover {
+            background: var(--button-hover);
+        }
+
+        .export-button:active {
+            background: var(--button-active);
+        }
+
+        .tool-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tool-selector label {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .tool-select {
+            padding: 10px 20px;
+            border: 2px solid var(--select-border);
+            border-radius: 6px;
+            background: var(--container-bg);
+            color: var(--text-primary);
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            min-width: 150px;
+        }
+
+        .tool-select:focus {
+            outline: none;
+            border-color: var(--select-focus);
+            box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-color);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+
+        thead {
+            background: var(--table-header-bg);
+            color: var(--table-header-text);
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.95em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        tbody tr {
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        tbody tr:hover {
+            background: var(--hover-highlight);
+            border-left: 4px solid var(--accent-color);
+            cursor: pointer;
+            transform: scale(1.002);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-matched {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-not-matched {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .match-type {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+
+        .match-type-ip {
+            background: #cfe2ff;
+            color: #084298;
+        }
+
+        .match-type-hostname {
+            background: #d1e7dd;
+            color: #0f5132;
+        }
+
+        .match-type-normalized {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .match-type-none {
+            background: #f8d7da;
+            color: #842029;
+        }
+
+        .reason-select {
+            padding: 6px 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: white;
+            color: #2c3e50;
+            font-size: 0.9em;
+            cursor: pointer;
+            min-width: 120px;
+        }
+
+        .reason-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        /* Clickable column header for Match Status filter */
+        th.filterable {
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+
+        th.filterable:hover {
+            background: #e8d5a3;
+        }
+
+        th.filterable:active {
+            background: #dcc88f;
+        }
+
+        th.filterable:hover {
+            background: rgba(212, 175, 55, 0.2);
+        }
+
+        th.filterable:active {
+            background: rgba(212, 175, 55, 0.3);
+        }
+
+        /* Filter state indicator in header */
+        .filter-indicator {
+            font-size: 0.75em;
+            font-weight: 400;
+            opacity: 0.9;
+            margin-left: 8px;
+            display: inline-block;
+        }
+
+        .filter-indicator::before {
+            content: '•';
+            margin-right: 4px;
+            font-size: 1.2em;
+            vertical-align: middle;
+        }
+
+        .filter-indicator.filter-all::before {
+            color: #ffffff;
+        }
+
+        .filter-indicator.filter-not-matched::before {
+            color: #f8d7da;
+        }
+
+        .filter-indicator.filter-matched::before {
+            color: #d4edda;
+        }
+
+        tbody tr.filter-hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+
+            .table-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            table {
+                font-size: 0.9em;
+            }
+
+            th, td {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="dashboard-header">
+                <h1>SIEM Asset Validation Dashboard</h1>
+                <p class="header-subtitle">
+                    Security Operations Center - Asset Integration Status
+                </p>
+            </div>
+        </header>
+
+        <div id="loading" class="loading">
+            Loading data...
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="dashboard" style="display: none;">
+            <!-- Shimmer Loading Placeholders -->
+            <div id="shimmerContainer">
+                <!-- Summary Shimmer -->
+                <div class="summary-section">
+                    <div class="summary-title">Summary by Tool</div>
+                    <div class="summary-grid">
+                        <div class="summary-card shimmer shimmer-card"></div>
+                        <div class="summary-card shimmer shimmer-card"></div>
+                        <div class="summary-card shimmer shimmer-card"></div>
+                        <div class="summary-card shimmer shimmer-card"></div>
+                    </div>
+                </div>
+
+                <!-- Charts Shimmer -->
+                <div class="charts-section">
+                    <div class="chart-container">
+                        <div class="chart-title shimmer" style="height: 30px; margin-bottom: 15px;"></div>
+                        <div class="chart-wrapper shimmer shimmer-chart"></div>
+                    </div>
+                    <div class="chart-container">
+                        <div class="chart-title shimmer" style="height: 30px; margin-bottom: 15px;"></div>
+                        <div class="chart-wrapper shimmer shimmer-chart"></div>
+                    </div>
+                </div>
+
+                <!-- Table Shimmer -->
+                <div class="table-section">
+                    <div class="table-header">
+                        <div class="shimmer" style="height: 30px; width: 150px; margin-bottom: 20px;"></div>
+                    </div>
+                    <div class="shimmer shimmer-table"></div>
+                </div>
+            </div>
+
+            <!-- Actual Content (hidden initially) -->
+            <div id="dashboardContent" class="shimmer-hidden">
+            <!-- Summary Section -->
+            <div class="summary-section">
+                <div class="summary-title">Summary by Tool</div>
+                <div class="summary-grid" id="summaryGrid"></div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-section">
+                <div class="chart-container">
+                    <div class="chart-title">Tool Coverage Percentage</div>
+                    <div class="chart-wrapper">
+                        <canvas id="coverageChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <div class="reason-chart-header">
+                        <h4 id="reasonChartTitle">Not Integrated – Reason Breakdown (PAM)</h4>
+                        <select id="reasonToolSelector" class="reason-filter">
+                            <option value="EDR">EDR</option>
+                            <option value="PAM" selected>PAM</option>
+                            <option value="Qualys">Qualys</option>
+                            <option value="CMDB">CMDB</option>
+                            <option value="Netwrix">Netwrix</option>
+                        </select>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="reasonBreakdownChart"></canvas>
+                        <div id="reasonBreakdownEmpty" style="display: none; text-align: center; padding: 40px; color: #94a3b8; font-size: 14px;">
+                            No "Not Integrated" records for this tool
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Details Table -->
+            <div id="assetDetailsSection" class="table-section">
+                <div class="table-header">
+                    <div class="table-title">Asset Details</div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <span id="tableCounter" class="table-counter">Showing 0 entries out of 0 total</span>
+                        <button class="export-button" onclick="exportFilteredData()" title="Export filtered table data">
+                            📥 Export
+                        </button>
+                        <div class="tool-selector">
+                            <label for="toolSelect">Select Tool:</label>
+                            <select id="toolSelect" class="tool-select" onchange="loadToolDetails(this.value)">
+                                <option value="OVERALL">OVERALL</option>
+                                <option value="PAM">PAM</option>
+                                <option value="EDR">EDR</option>
+                                <option value="Qualys">Qualys</option>
+                                <option value="SERVERS_APR26">List of Servers - Apr'26</option>
+                                <option value="CMDB">CMDB</option>
+                                <option value="NETWRIX_VS_EDR_WINDOWS">Netwrix → EDR Windows</option>
+                                <option value="NETWRIX">NETWRIX</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <input 
+                    type="text" 
+                    id="ipSearchInput" 
+                    placeholder="Search by IP Address..." 
+                    style="padding:6px 10px; margin-bottom:10px; width:250px;"
+                />
+                <table id="detailsTable">
+                    <thead>
+                        <tr>
+                            <th>HostName</th>
+                            <th>IP Address</th>
+                            <th id="matchStatusHeader" class="filterable" onclick="toggleMatchStatusFilter()">
+                                Match Status
+                                <span id="filterIndicator" class="filter-indicator filter-all">(ALL)</span>
+                            </th>
+                            <th id="matchTypeHeader" class="filterable" onclick="toggleMatchTypeFilter()">
+                                Match Type
+                                <span id="matchTypeFilterIndicator" class="filter-indicator filter-all">(ALL)</span>
+                            </th>
+                            <th id="matchedHostHeader">Matched SIEM HostName</th>
+                            <th id="overallPamHeader" style="display: none;">PAM</th>
+                            <th id="overallEdrHeader" style="display: none;">EDR</th>
+                            <th id="overallQualysHeader" style="display: none;">Qualys</th>
+                            <th id="overallCmdbHeader" style="display: none;">CMDB</th>
+                            <th id="overallNetwrixHeader" style="display: none;">Netwrix</th>
+                            <th id="environmentHeader" style="display: none;">Environment</th>
+                            <th id="reasonColumnHeader" style="display: none;">
+                                Reason for Not Matching
+                                <select id="reasonFilter" class="reason-filter-select" onchange="filterByReason(this.value)" style="margin-left: 8px; padding: 4px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.85em;">
+                                    <option value="All">All</option>
+                                </select>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                    </tbody>
+                </table>
+            </div>
+            </div>
+            <!-- End of dashboardContent -->
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = '';
+        let summaryData = null;
+        let charts = {};
+        
+        // Match Status Filter State
+        // 0 = ALL (show all records)
+        // 1 = NOT MATCHED (show only NOT MATCHED records)
+        // 2 = MATCHED (show only MATCHED records)
+        // Toggle cycle: 0 → 1 → 2 → 0 (repeat)
+        // Filter state persists until user clicks header again or changes tool
+        let matchStatusFilterState = 0;
+        
+        // Match Type Filter State
+        // 0 = ALL (show all records)
+        // 1 = IP (show only IP match type)
+        // 2 = HostName (show only HostName match type - supports both "HostName" and "HOSTNAME")
+        // 3 = Normalized (show only Normalized match type - supports both "Normalized" and "NORMALIZED")
+        // 4 = NONE (show only NONE match type)
+        // Toggle cycle: 0 → 1 → 2 → 3 → 4 → 0 (repeat)
+        // Filter state persists until user clicks header again or changes tool
+        let matchTypeFilterState = 0;
+        
+        // Reason Filter State
+        // Stores the selected reason value (e.g., "All", "Non Prod", "NA", etc.)
+        // "All" means no filtering by reason
+        let reasonFilterValue = 'All';
+        
+        // Store unique reasons found in current data for dropdown population
+        let availableReasons = [];
+        
+        // Store current table data for client-side filtering
+        let currentTableData = null;
+        
+        // Store total count of entries for the current tool
+        let totalTableCount = 0;
+        
+        // Store not-match reasons for current tool
+        let currentReasons = {};
+        
+        // Current tool name for reason tracking
+        let currentToolName = '';
+
+        // Initialize dashboard
+        async function initDashboard() {
+            try {
+                await loadSummary();
+                renderSummary();
+                // Default to OVERALL view (deduplicated across tools)
+                const toolSelect = document.getElementById('toolSelect');
+                if (toolSelect) toolSelect.value = 'OVERALL';
+                await loadToolDetails('OVERALL');
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                
+                // Hide shimmer and show actual content
+                const shimmerContainer = document.getElementById('shimmerContainer');
+                const dashboardContent = document.getElementById('dashboardContent');
+                if (shimmerContainer && dashboardContent) {
+                    shimmerContainer.classList.add('shimmer-hidden');
+                    dashboardContent.classList.remove('shimmer-hidden');
+                }
+
+                // Render charts AFTER dashboard content is visible (prevents 0px canvas sizing)
+                // Use a microtask + rAF to ensure layout has settled.
+                Promise.resolve().then(() => requestAnimationFrame(() => renderCharts()));
+                
+                // Setup IP search input filter
+                setupIPSearchFilter();
+            } catch (error) {
+                showError('Failed to load data: ' + error.message);
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        // Load summary data
+        async function loadSummary() {
+            const response = await fetch(`${API_BASE_URL}/summary`);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            summaryData = await response.json();
+        }
+
+        // Render summary section
+        function renderSummary() {
+            const summaryGrid = document.getElementById('summaryGrid');
+            summaryGrid.innerHTML = '';
+
+            summaryData.tools.forEach(tool => {
+                const card = document.createElement('div');
+                card.className = 'summary-card';
+                const isNetwrix = tool.tool_name.toUpperCase() === 'NETWRIX';
+                const netwrixInfoIcon = isNetwrix ? '<span class="netwrix-info-icon" onclick="showNetwrixTooltip(event)">i</span>' : '';
+                const notIntegratedInfoIcon = tool.not_integrated_count > 0 ? `<span class="info-icon" onclick="showReasonBreakdown(event, '${tool.tool_name}')" title="View reason breakdown">ⓘ</span>` : '';
+                card.innerHTML = `
+                    <div class="summary-card-title">${tool.tool_name}${netwrixInfoIcon}</div>
+                    <div class="summary-row">
+                        <span class="label">Total Assets:</span>
+                        <span class="value" data-target="${tool.total_assets}">0</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">Integrated:</span>
+                        <span class="value" style="color: #28a745;" data-target="${tool.integrated_count}">0</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">
+                            Not Integrated
+                            ${notIntegratedInfoIcon}
+                        </span>
+                        <span class="value" style="color: #dc3545;" data-target="${tool.not_integrated_count}">0</span>
+                    </div>
+                `;
+                summaryGrid.appendChild(card);
+                
+                // Add tooltip element for Netwrix if needed
+                if (isNetwrix) {
+                    const iconElement = card.querySelector('.netwrix-info-icon');
+                    if (iconElement) {
+                        const tooltip = document.createElement('div');
+                        tooltip.className = 'netwrix-tooltip';
+                        tooltip.textContent = 'Netwrix assets are validated against Qualys Windows Server inventory.';
+                        iconElement.appendChild(tooltip);
+                    }
+                }
+                
+                // Animate counters for this card
+                const valueElements = card.querySelectorAll('.value[data-target]');
+                valueElements.forEach(element => {
+                    const targetValue = parseInt(element.getAttribute('data-target')) || 0;
+                    animateCounter(element, targetValue);
+                });
+            });
+        }
+        
+        // Animate counter from 0 to target value
+        function animateCounter(element, targetValue) {
+            const duration = 1000; // 1 second
+            const startTime = performance.now();
+            const startValue = 0;
+            
+            function updateCounter(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Easing function for smooth animation (ease-out)
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const currentValue = Math.floor(startValue + (targetValue - startValue) * easeOut);
+                
+                element.textContent = currentValue;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(updateCounter);
+                } else {
+                    // Ensure final value is exact
+                    element.textContent = targetValue;
+                }
+            }
+            
+            requestAnimationFrame(updateCounter);
+        }
+        
+        // Global variable to store current popup close handler
+        let currentPopupCloseHandler = null;
+        
+        // Netwrix Tooltip Handler
+        let currentNetwrixTooltip = null;
+        
+        function showNetwrixTooltip(event) {
+            event.stopPropagation();
+            
+            // Close any existing tooltip
+            if (currentNetwrixTooltip) {
+                currentNetwrixTooltip.classList.remove('show');
+                currentNetwrixTooltip = null;
+            }
+            
+            // Find the tooltip for this icon
+            const iconElement = event.target;
+            const tooltip = iconElement.querySelector('.netwrix-tooltip');
+            
+            if (tooltip) {
+                // Show this tooltip
+                tooltip.classList.add('show');
+                currentNetwrixTooltip = tooltip;
+                
+                // Close on outside click
+                const closeTooltip = (e) => {
+                    if (!iconElement.contains(e.target) && !tooltip.contains(e.target)) {
+                        tooltip.classList.remove('show');
+                        currentNetwrixTooltip = null;
+                        document.removeEventListener('click', closeTooltip);
+                    }
+                };
+                
+                // Use setTimeout to avoid immediate close
+                setTimeout(() => {
+                    document.addEventListener('click', closeTooltip);
+                }, 10);
+            }
+        }
+        
+        // Show reason breakdown popup
+        async function showReasonBreakdown(event, toolName) {
+            // Stop event propagation to prevent immediate close
+            event.stopPropagation();
+            
+            // Close any existing popup
+            const existingPopup = document.querySelector('.reason-popup');
+            if (existingPopup) {
+                existingPopup.classList.remove('show');
+                // Remove existing click listener if any
+                if (currentPopupCloseHandler) {
+                    document.removeEventListener('click', currentPopupCloseHandler);
+                    currentPopupCloseHandler = null;
+                }
+                setTimeout(() => {
+                    existingPopup.remove();
+                }, 200); // Wait for fade-out
+                
+                // If clicking the same icon, just close it
+                if (existingPopup.dataset.toolName === toolName) {
+                    return;
+                }
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/reason-summary/${toolName}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // Create popup element
+                const popup = document.createElement('div');
+                popup.className = 'reason-popup';
+                popup.dataset.toolName = toolName;
+                
+                // Build breakdown HTML
+                let breakdownHtml = `<div class="reason-popup-title">Reason Breakdown</div>`;
+                
+                if (data.breakdown && Object.keys(data.breakdown).length > 0) {
+                    // Sort by count (descending)
+                    const sortedReasons = Object.entries(data.breakdown)
+                        .sort((a, b) => b[1] - a[1]);
+                    
+                    sortedReasons.forEach(([reason, count]) => {
+                        breakdownHtml += `
+                            <div class="reason-popup-item">
+                                <span class="reason-link" data-reason="${reason}">${reason}</span>
+                                <span class="reason-popup-count">${count}</span>
+                            </div>
+                        `;
+                    });
+                } else {
+                    breakdownHtml += '<div class="reason-popup-item">No reasons assigned</div>';
+                }
+                
+                popup.innerHTML = breakdownHtml;
+                
+                // Position popup near the icon
+                const icon = event.target;
+                const iconRect = icon.getBoundingClientRect();
+                popup.style.left = `${iconRect.right + 10}px`;
+                popup.style.top = `${iconRect.top - 10}px`;
+                
+                // Add to body
+                document.body.appendChild(popup);
+                
+                // Adjust position if popup goes off-screen
+                const popupRect = popup.getBoundingClientRect();
+                if (popupRect.right > window.innerWidth) {
+                    popup.style.left = `${iconRect.left - popupRect.width - 10}px`;
+                }
+                if (popupRect.bottom > window.innerHeight) {
+                    popup.style.top = `${window.innerHeight - popupRect.height - 10}px`;
+                }
+                
+                // Trigger animation by adding 'show' class after a brief delay
+                setTimeout(() => {
+                    popup.classList.add('show');
+                }, 10);
+                
+                // Close popup when clicking outside
+                const closePopupHandler = (e) => {
+                    if (!popup.contains(e.target) && e.target !== icon && !icon.contains(e.target)) {
+                        popup.classList.remove('show');
+                        setTimeout(() => {
+                            if (popup.parentNode) {
+                                popup.remove();
+                            }
+                            document.removeEventListener('click', closePopupHandler);
+                            if (currentPopupCloseHandler === closePopupHandler) {
+                                currentPopupCloseHandler = null;
+                            }
+                        }, 200); // Wait for fade-out animation
+                    }
+                };
+                
+                // Store handler reference
+                currentPopupCloseHandler = closePopupHandler;
+                
+                // Add click listener after a brief delay to prevent immediate close
+                setTimeout(() => {
+                    document.addEventListener('click', closePopupHandler);
+                }, 100);
+                
+            } catch (error) {
+                console.error('Failed to load reason breakdown:', error);
+            }
+        }
+
+        // Click handler for reason links in breakdown popup
+        document.addEventListener("click", function (e) {
+            if (e.target.classList.contains("reason-link")) {
+                e.stopPropagation(); // Prevent popup from closing immediately
+                
+                const selectedReason = e.target.getAttribute("data-reason");
+                
+                // Get the tool name from the popup
+                const popup = e.target.closest('.reason-popup');
+                const toolName = popup ? popup.dataset.toolName : null;
+                
+                // If tool name exists, ensure that tool is selected
+                if (toolName) {
+                    const toolSelect = document.getElementById("toolSelect");
+                    if (toolSelect && toolSelect.value !== toolName) {
+                        toolSelect.value = toolName;
+                        // Load tool details to ensure table is populated
+                        loadToolDetails(toolName).then(() => {
+                            // After tool loads, apply filters
+                            applyReasonNavigation(selectedReason);
+                        });
+                        return; // Exit early, filters will be applied after tool loads
+                    }
+                }
+                
+                // Apply filters immediately if tool is already selected
+                applyReasonNavigation(selectedReason);
+            }
+        });
+
+        // Helper function to apply reason navigation filters
+        function applyReasonNavigation(selectedReason) {
+            // Set Match Status filter to NOT MATCHED (state 1)
+            matchStatusFilterState = 1;
+            updateFilterIndicator();
+            updateReasonColumnVisibility();
+            
+            // Set Reason filter
+            reasonFilterValue = selectedReason;
+            const reasonFilter = document.getElementById("reasonFilter");
+            if (reasonFilter) {
+                reasonFilter.value = selectedReason;
+            }
+            
+            // Apply filters to update table
+            if (typeof applyFilters === "function") {
+                applyFilters();
+            }
+            
+            // Close the popup
+            const popup = document.querySelector('.reason-popup.show');
+            if (popup) {
+                popup.classList.remove('show');
+                setTimeout(() => {
+                    if (popup.parentNode) {
+                        popup.remove();
+                    }
+                    if (currentPopupCloseHandler) {
+                        document.removeEventListener('click', currentPopupCloseHandler);
+                        currentPopupCloseHandler = null;
+                    }
+                }, 200);
+            }
+            
+            // Scroll to Asset Details table after filter rendering completes
+            setTimeout(() => {
+                const tableSection = document.getElementById("assetDetailsSection");
+                if (tableSection) {
+                    tableSection.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+            }, 150);
+        }
+
+        // Register plugin for percentage labels on bar chart
+        const percentageLabelPlugin = {
+            id: 'percentageLabels',
+            afterDatasetsDraw: (chart) => {
+                // 🚨 IMPORTANT: Run ONLY for bar charts
+                if (chart.config.type !== 'bar') return;
+
+                const ctx = chart.ctx;
+                ctx.save();
+                ctx.font = 'bold 13px Arial';
+                ctx.fillStyle = '#2c3e50';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                
+                chart.data.datasets.forEach((dataset, i) => {
+                    const meta = chart.getDatasetMeta(i);
+                    meta.data.forEach((bar, index) => {
+                        const value = dataset.data[index];
+                        const x = bar.x;
+                        const y = bar.y - 8;
+                        ctx.fillText(value + '%', x, y);
+                    });
+                });
+                ctx.restore();
+            }
+        };
+        
+        // Register plugin if not already registered
+        if (typeof Chart !== 'undefined') {
+            try {
+                Chart.register(percentageLabelPlugin);
+            } catch (e) {
+                // Plugin might already be registered, ignore error
+                console.log('Plugin registration:', e.message);
+            }
+        }
+
+        // Render Coverage % by Tool bar chart
+        function renderCharts() {
+            if (!summaryData || !summaryData.tools) return;
+
+            // Calculate coverage percentages for each tool
+            const toolLabels = [];
+            const coveragePercentages = [];
+            // Use a palette that can handle any number of tools (do NOT hardcap at 4)
+            const colors = [
+                '#d4af37', // gold
+                '#28a745', // green
+                '#007bff', // blue
+                '#dc3545', // red
+                '#6f42c1', // purple
+                '#17a2b8', // teal
+                '#fd7e14', // orange
+                '#20c997', // mint
+                '#6610f2', // indigo
+                '#e83e8c', // pink
+                '#343a40', // dark
+                '#adb5bd'  // gray
+            ];
+
+            summaryData.tools.forEach((tool, index) => {
+                const coverage = tool.total_assets > 0 
+                    ? ((tool.integrated_count / tool.total_assets) * 100).toFixed(1)
+                    : 0;
+                toolLabels.push(tool.tool_name);
+                coveragePercentages.push(parseFloat(coverage));
+            });
+
+            // Destroy existing chart if it exists
+            if (charts.coverage) {
+                charts.coverage.destroy();
+            }
+
+            // Create bar chart
+            const ctx = document.getElementById('coverageChart');
+            if (ctx) {
+                charts.coverage = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: toolLabels,
+                        datasets: [{
+                            label: 'Coverage %',
+                            data: coveragePercentages,
+                            backgroundColor: toolLabels.map((_, i) => colors[i % colors.length]),
+                            borderColor: toolLabels.map((_, i) => (colors[i % colors.length] + 'dd')),
+                            borderWidth: 2,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(44, 62, 80, 0.95)',
+                                padding: 12,
+                                titleFont: {
+                                    size: 14,
+                                    weight: '600'
+                                },
+                                bodyFont: {
+                                    size: 13,
+                                    weight: '500'
+                                },
+                                borderColor: 'rgba(255, 255, 255, 0.2)',
+                                borderWidth: 1,
+                                cornerRadius: 8,
+                                callbacks: {
+                                    label: function(context) {
+                                        return `Coverage: ${context.parsed.y}%`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: {
+                                    callback: function(value) {
+                                        return value + '%';
+                                    },
+                                    font: {
+                                        size: 12
+                                    }
+                                },
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.1)'
+                                }
+                            },
+                            x: {
+                                ticks: {
+                                    font: {
+                                        size: 12,
+                                        weight: '600'
+                                    }
+                                },
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        },
+                        animation: {
+                            duration: 1000,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                });
+            }
+
+            // Render initial reason breakdown chart for default tool (PAM)
+            updateReasonDonutChart('PAM');
+            
+            // Setup event listener for reason tool selector
+            const reasonToolSelector = document.getElementById('reasonToolSelector');
+            if (reasonToolSelector) {
+                reasonToolSelector.addEventListener('change', function() {
+                    updateReasonDonutChart(this.value);
+                });
+            }
+        }
+
+        // Update Reason Breakdown donut chart for selected tool
+        async function updateReasonDonutChart(toolName) {
+            try {
+                // Normalize tool name for API (API handles case-insensitive, but ensure consistency)
+                const apiToolName = toolName.toUpperCase() === 'NETWRIX' ? 'NETWRIX' : toolName;
+                const response = await fetch(`${API_BASE_URL}/reason-summary/${apiToolName}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const breakdown = data.breakdown || {};
+                
+                // Update chart title with display name
+                const titleElement = document.getElementById('reasonChartTitle');
+                if (titleElement) {
+                    // Use the tool name as selected in dropdown for display
+                    const displayName = toolName;
+                    titleElement.textContent = `Not Integrated – Reason Breakdown (${displayName})`;
+                }
+                
+                // Check if there are any "Not Integrated" records
+                const hasData = Object.keys(breakdown).length > 0;
+                const emptyState = document.getElementById('reasonBreakdownEmpty');
+                const canvas = document.getElementById('reasonBreakdownChart');
+                
+                if (!hasData) {
+                    // Show empty state
+                    if (emptyState) emptyState.style.display = 'block';
+                    if (canvas) canvas.style.display = 'none';
+                    
+                    // Destroy existing chart if it exists
+                    if (charts.reasonBreakdown) {
+                        charts.reasonBreakdown.destroy();
+                        charts.reasonBreakdown = null;
+                    }
+                    return;
+                }
+                
+                // Hide empty state and show chart
+                if (emptyState) emptyState.style.display = 'none';
+                if (canvas) canvas.style.display = 'block';
+                
+                // Prepare chart data
+                const labels = Object.keys(breakdown);
+                const counts = Object.values(breakdown);
+                
+                // Color palette for donut chart
+                const colorPalette = [
+                    '#d4af37', '#28a745', '#007bff', '#dc3545', '#ffc107',
+                    '#17a2b8', '#6f42c1', '#e83e8c', '#fd7e14', '#20c997'
+                ];
+                
+                // Destroy existing chart if it exists
+                if (charts.reasonBreakdown) {
+                    charts.reasonBreakdown.destroy();
+                }
+                
+                // Create donut chart
+                if (canvas) {
+                    charts.reasonBreakdown = new Chart(canvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                data: counts,
+                                backgroundColor: colorPalette.slice(0, labels.length),
+                                borderColor: '#ffffff',
+                                borderWidth: 2,
+                                hoverOffset: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '55%',
+                            plugins: {
+                                datalabels: {
+                                    display: false
+                                },
+                                legend: {
+                                    position: 'right',
+                                    labels: {
+                                        generateLabels: function(chart) {
+                                            const data = chart.data;
+                                            const dataset = data.datasets[0];
+                                            const total = dataset.data.reduce((a, b) => a + b, 0);
+
+                                            return data.labels.map((label, i) => {
+                                                const value = dataset.data[i];
+                                                const percentage = total
+                                                    ? ((value / total) * 100).toFixed(1) + '%'
+                                                    : '0%';
+
+                                                return {
+                                                    text: `${label} (${percentage})`,
+                                                    fillStyle: dataset.backgroundColor[i],
+                                                    strokeStyle: dataset.backgroundColor[i],
+                                                    index: i,
+                                                    fontColor: '#2c3e50',
+                                                    fontStyle: 'normal',
+                                                    hidden: false,
+                                                    lineWidth: 0,
+                                                    pointStyle: 'circle'
+                                                };
+                                            });
+                                        },
+                                        padding: 15,
+                                        font: {
+                                            size: 12,
+                                            weight: '500'
+                                        },
+                                        usePointStyle: true,
+                                        pointStyle: 'circle',
+                                        color: '#2c3e50'
+                                    }
+                                },
+                                tooltip: {
+                                    backgroundColor: 'rgba(44, 62, 80, 0.95)',
+                                    padding: 12,
+                                    titleFont: {
+                                        size: 14,
+                                        weight: '600'
+                                    },
+                                    bodyFont: {
+                                        size: 13,
+                                        weight: '500'
+                                    },
+                                    borderColor: 'rgba(255, 255, 255, 0.2)',
+                                    borderWidth: 1,
+                                    cornerRadius: 8,
+                                    displayColors: true,
+                                    callbacks: {
+                                        label: function(context) {
+                                            const label = context.label || '';
+                                            const value = context.parsed || 0;
+                                            return `${label}: ${value}`;
+                                        }
+                                    }
+                                }
+                            },
+                            animation: {
+                                animateRotate: true,
+                                animateScale: true,
+                                duration: 1000,
+                                easing: 'easeOutQuart'
+                            },
+                            interaction: {
+                                intersect: false,
+                                mode: 'point'
+                            }
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load reason breakdown:', error);
+                // Show empty state on error
+                const emptyState = document.getElementById('reasonBreakdownEmpty');
+                const canvas = document.getElementById('reasonBreakdownChart');
+                if (emptyState) emptyState.style.display = 'block';
+                if (canvas) canvas.style.display = 'none';
+            }
+        }
+
+        // Load and render table for a specific tool
+        async function loadToolDetails(toolName) {
+            try {
+                // Store current tool name
+                currentToolName = toolName;
+                
+                // Reset filter states when changing tools
+                matchStatusFilterState = 0;
+                matchTypeFilterState = 0;
+                reasonFilterValue = 'All';
+                updateFilterIndicator();
+                updateMatchTypeFilterIndicator();
+                
+                // Clear IP search input when changing tools
+                const ipSearchInput = document.getElementById("ipSearchInput");
+                if (ipSearchInput) {
+                    ipSearchInput.value = '';
+                }
+                
+                // Update table header based on selected tool
+                updateMatchedHostHeader(toolName);
+                
+                // Load reasons for this tool
+                await loadReasons(toolName);
+                
+                const response = await fetch(`${API_BASE_URL}/details/${toolName}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                renderTable(data);
+                
+                // Ensure reason column visibility matches current filter state
+                updateReasonColumnVisibility();
+            } catch (error) {
+                showError('Failed to load tool details: ' + error.message);
+            }
+        }
+        
+        // Update matched host header text based on selected tool
+        function updateMatchedHostHeader(toolName) {
+            const headerElement = document.getElementById('matchedHostHeader');
+            if (!headerElement) return;
+            
+            // NETWRIX shows "Matched Qualys HostName", others show "Matched SIEM HostName"
+            if (toolName.toUpperCase() === 'NETWRIX') {
+                headerElement.textContent = 'Matched Qualys HostName';
+            } else {
+                headerElement.textContent = 'Matched SIEM HostName';
+            }
+
+            // Show per-tool columns only for OVERALL truth table
+            const showOverall = (toolName === 'OVERALL' || toolName === 'SERVERS_APR26');
+            const overallHeaders = [
+                'overallPamHeader',
+                'overallEdrHeader',
+                'overallQualysHeader',
+                'overallCmdbHeader',
+                'overallNetwrixHeader'
+            ];
+            overallHeaders.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = showOverall ? '' : 'none';
+            });
+
+            // Show Environment column only for Servers-Apr'26 tool
+            const envHeader = document.getElementById('environmentHeader');
+            if (envHeader) {
+                envHeader.style.display = (toolName === 'SERVERS_APR26') ? '' : 'none';
+            }
+        }
+
+        // Render table
+        function renderTable(data) {
+            // Store data for filtering without refetching
+            currentTableData = data;
+            
+            // Store total count of entries
+            totalTableCount = (data && data.assets) ? data.assets.length : 0;
+            
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (!data || !data.assets || data.assets.length === 0) {
+                // Adjust colspan based on whether reason column is visible
+                const showEnv = currentToolName === 'SERVERS_APR26';
+                const showOverall = (currentToolName === 'OVERALL' || currentToolName === 'SERVERS_APR26');
+                const baseCols = showOverall ? 10 : (showEnv ? 6 : 5);
+                const colspan = matchStatusFilterState === 1 ? (baseCols + 1) : baseCols;
+                tbody.innerHTML = `<tr><td colspan="${colspan}" style="text-align: center; padding: 20px;">No data available</td></tr>`;
+                updateTableCounter(0);
+                updateReasonColumnVisibility();
+                return;
+            }
+
+            // Create table rows with data attributes for filtering
+            data.assets.forEach(asset => {
+                const row = document.createElement('tr');
+                
+                const statusClass = asset.match_status === 'MATCHED' 
+                    ? 'status-matched' 
+                    : 'status-not-matched';
+                
+                const matchTypeClass = `match-type-${asset.match_type.toLowerCase()}`;
+                
+                // Store match_status and match_type as data attributes for easy filtering
+                row.setAttribute('data-match-status', asset.match_status);
+                row.setAttribute('data-match-type', asset.match_type);
+                
+                // Generate asset key (use hostname if available, otherwise IP address)
+                const assetKey = asset.hostname || asset.ip_address || '';
+                
+                // Get stored reason for this asset
+                const storedReason = currentReasons[assetKey] || '';
+                
+                // Determine reason value for filtering (NA for blank/null, "-" for matched)
+                let reasonValue = '-';
+                if (asset.match_status === 'NOT MATCHED') {
+                    reasonValue = storedReason || 'NA';
+                }
+                row.setAttribute('data-reason', reasonValue);
+                
+                // Create reason dropdown for "Not Matched" rows, "-" for "Matched" rows
+                let reasonCell = '';
+                if (asset.match_status === 'NOT MATCHED') {
+                    // Build reason options dynamically
+                    let reasonOptions = '<option value="">Select Reason</option>';
+                    reasonOptions += `<option value="Non Prod" ${storedReason === 'Non Prod' ? 'selected' : ''}>Non Prod</option>`;
+                    
+                    // Add PAM/Qualys-specific option only for PAM and Qualys tools
+                    if (currentToolName === 'PAM' || currentToolName === 'Qualys') {
+                        reasonOptions += `<option value="Store Servers" ${storedReason === 'Store Servers' ? 'selected' : ''}>Store Servers</option>`;
+                    }
+                    
+                    // Add PAM-specific option only for PAM tool
+                    if (currentToolName === 'PAM') {
+                        reasonOptions += `<option value="SAP Servers (DR Servers)" ${storedReason === 'SAP Servers (DR Servers)' ? 'selected' : ''}>SAP Servers (DR Servers)</option>`;
+                    }
+                    
+                    // Add EDR-specific option only for EDR tool
+                    if (currentToolName === 'EDR') {
+                        reasonOptions += `<option value="Available in AV, Need to check with SIEM" ${storedReason === 'Available in AV, Need to check with SIEM' ? 'selected' : ''}>Available in AV, Need to check with SIEM</option>`;
+                        reasonOptions += `<option value="AIX" ${storedReason === 'AIX' ? 'selected' : ''}>AIX</option>`;
+                    }
+                    
+                    // Add option for EDR and PAM tools only
+                    if (currentToolName === 'EDR' || currentToolName === 'PAM') {
+                        reasonOptions += `<option value="Temporarily Stopped" ${storedReason === 'Temporarily Stopped' ? 'selected' : ''}>Temporarily Stopped</option>`;
+                    }
+                    
+                    reasonCell = `
+                        <select class="reason-select" onchange="saveReason('${assetKey}', this.value)" data-asset-key="${assetKey}">
+                            ${reasonOptions}
+                        </select>
+                    `;
+                } else {
+                    reasonCell = '-';
+                }
+                
+                // Build row HTML - conditionally include reason cell
+                const showEnv = currentToolName === 'SERVERS_APR26';
+                const showOverall = (currentToolName === 'OVERALL' || currentToolName === 'SERVERS_APR26');
+                let rowHTML = `
+                    <td>${asset.hostname || 'N/A'}</td>
+                    <td>${asset.ip_address || 'N/A'}</td>
+                    <td><span class="status-badge ${statusClass}">${asset.match_status}</span></td>
+                    <td><span class="match-type ${matchTypeClass}">${asset.match_type}</span></td>
+                    <td>${asset.matched_siem_log_host || 'N/A'}</td>
+                `;
+
+                if (showOverall) {
+                    rowHTML += `<td>${asset.pam || 'NO'}</td>`;
+                    rowHTML += `<td>${asset.edr || 'NO'}</td>`;
+                    rowHTML += `<td>${asset.qualys || 'NO'}</td>`;
+                    rowHTML += `<td>${asset.cmdb || 'NO'}</td>`;
+                    rowHTML += `<td>${asset.netwrix || 'NO'}</td>`;
+                }
+
+                if (showEnv) {
+                    rowHTML += `<td>${asset.environment || 'N/A'}</td>`;
+                }
+                
+                // Only add reason cell if filter is set to "Not Matched"
+                if (matchStatusFilterState === 1) {
+                    rowHTML += `<td>${reasonCell}</td>`;
+                }
+                
+                row.innerHTML = rowHTML;
+                tbody.appendChild(row);
+            });
+            
+            // Collect unique reasons from data for dropdown
+            collectAvailableReasons();
+            
+            // Populate reason filter dropdown
+            populateReasonFilter();
+            
+            // Update reason column visibility
+            updateReasonColumnVisibility();
+            
+            // Apply current filter states after rendering (all filters work together)
+            applyFilters();
+        }
+        
+        // Show/hide reason column based on Match Status filter
+        function updateReasonColumnVisibility() {
+            const reasonHeader = document.getElementById('reasonColumnHeader');
+            const rows = document.querySelectorAll('#tableBody tr');
+            const showEnv = currentToolName === 'SERVERS_APR26';
+            const showOverall = (currentToolName === 'OVERALL' || currentToolName === 'SERVERS_APR26');
+            const baseCols = showOverall ? 10 : (showEnv ? 6 : 5);
+            
+            if (matchStatusFilterState === 1) {
+                // Show reason column when filter is "Not Matched"
+                if (reasonHeader) {
+                    reasonHeader.style.display = '';
+                }
+                // Add reason cells to rows that don't have them
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    // Skip placeholder rows
+                    if (cells.length === 0 || cells[0].hasAttribute('colspan')) {
+                        return;
+                    }
+                    
+                    // If row has base columns, add reason cell
+                    if (cells.length === baseCols) {
+                        const matchStatus = row.getAttribute('data-match-status');
+                        // Get asset key from first cell (hostname) or second cell (IP)
+                        const hostname = cells[0].textContent.trim();
+                        const ipAddress = cells[1].textContent.trim();
+                        const assetKey = hostname !== 'N/A' ? hostname : (ipAddress !== 'N/A' ? ipAddress : '');
+                        const storedReason = currentReasons[assetKey] || '';
+                        
+                        let reasonCell = '-';
+                        if (matchStatus === 'NOT MATCHED') {
+                            // Build reason options dynamically
+                            let reasonOptions = '<option value="">Select Reason</option>';
+                            reasonOptions += `<option value="Non Prod" ${storedReason === 'Non Prod' ? 'selected' : ''}>Non Prod</option>`;
+                            
+                            // Add PAM/Qualys-specific option only for PAM and Qualys tools
+                            if (currentToolName === 'PAM' || currentToolName === 'Qualys') {
+                                reasonOptions += `<option value="Store Servers" ${storedReason === 'Store Servers' ? 'selected' : ''}>Store Servers</option>`;
+                            }
+                            
+                            // Add PAM-specific option only for PAM tool
+                            if (currentToolName === 'PAM') {
+                                reasonOptions += `<option value="SAP Servers (DR Servers)" ${storedReason === 'SAP Servers (DR Servers)' ? 'selected' : ''}>SAP Servers (DR Servers)</option>`;
+                            }
+                            
+                            // Add EDR-specific option only for EDR tool
+                            if (currentToolName === 'EDR') {
+                                reasonOptions += `<option value="Available in AV, Need to check with SIEM" ${storedReason === 'Available in AV, Need to check with SIEM' ? 'selected' : ''}>Available in AV, Need to check with SIEM</option>`;
+                                reasonOptions += `<option value="AIX" ${storedReason === 'AIX' ? 'selected' : ''}>AIX</option>`;
+                            }
+                            
+                            // Add option for EDR and PAM tools only
+                            if (currentToolName === 'EDR' || currentToolName === 'PAM') {
+                                reasonOptions += `<option value="Temporarily Stopped" ${storedReason === 'Temporarily Stopped' ? 'selected' : ''}>Temporarily Stopped</option>`;
+                            }
+                            
+                            reasonCell = `
+                                <select class="reason-select" onchange="saveReason('${assetKey}', this.value)" data-asset-key="${assetKey}">
+                                    ${reasonOptions}
+                                </select>
+                            `;
+                        }
+                        const reasonTd = document.createElement('td');
+                        reasonTd.innerHTML = reasonCell;
+                        row.appendChild(reasonTd);
+                    }
+                });
+            } else {
+                // Hide reason column when filter is "All" or "Matched"
+                if (reasonHeader) {
+                    reasonHeader.style.display = 'none';
+                }
+                // Remove reason cells from all rows
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    // Skip placeholder rows
+                    if (cells.length === 0 || cells[0].hasAttribute('colspan')) {
+                        return;
+                    }
+                    // If row has 6 cells, remove the last one (reason column)
+                    if (cells.length === (baseCols + 1)) {
+                        cells[cells.length - 1].remove();
+                    }
+                });
+            }
+        }
+        
+        // Collect unique reasons from current table data
+        function collectAvailableReasons() {
+            availableReasons = [];
+            const reasonSet = new Set();
+            
+            if (currentTableData && currentTableData.assets) {
+                currentTableData.assets.forEach(asset => {
+                    if (asset.match_status === 'NOT MATCHED') {
+                        const assetKey = asset.hostname || asset.ip_address || '';
+                        const reason = currentReasons[assetKey] || '';
+                        const reasonValue = reason || 'NA';
+                        reasonSet.add(reasonValue);
+                    }
+                });
+            }
+            
+            availableReasons = Array.from(reasonSet).sort();
+        }
+        
+        // Populate reason filter dropdown with available reasons
+        function populateReasonFilter() {
+            const reasonFilter = document.getElementById('reasonFilter');
+            if (!reasonFilter) return;
+            
+            // Keep "All" option, then add unique reasons
+            reasonFilter.innerHTML = '<option value="All">All</option>';
+            
+            // Add "NA" first if it exists
+            if (availableReasons.includes('NA')) {
+                reasonFilter.innerHTML += '<option value="NA">NA</option>';
+            }
+            
+            // Add other reasons (excluding "NA" which we already added)
+            availableReasons.forEach(reason => {
+                if (reason !== 'NA') {
+                    reasonFilter.innerHTML += `<option value="${reason}">${reason}</option>`;
+                }
+            });
+            
+            // Restore selected value
+            reasonFilter.value = reasonFilterValue;
+        }
+        
+        // Filter by reason
+        function filterByReason(reason) {
+            reasonFilterValue = reason;
+            applyFilters();
+        }
+        
+        // Load reasons for current tool
+        async function loadReasons(toolName) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/reasons/${toolName}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    currentReasons = data.reasons || {};
+                } else {
+                    currentReasons = {};
+                }
+            } catch (error) {
+                console.error('Failed to load reasons:', error);
+                currentReasons = {};
+            }
+        }
+        
+        // Save reason for an asset
+        async function saveReason(assetKey, reason) {
+            if (!currentToolName) return;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/reasons`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        tool: currentToolName,
+                        asset_key: assetKey,
+                        reason: reason
+                    })
+                });
+                
+                if (response.ok) {
+                    // Update local reasons cache
+                    if (reason) {
+                        currentReasons[assetKey] = reason;
+                    } else {
+                        delete currentReasons[assetKey];
+                    }
+                    
+                    // Update the row's data-reason attribute
+                    const rows = document.querySelectorAll('#tableBody tr');
+                    rows.forEach(row => {
+                        const rowAssetKey = row.querySelector('.reason-select')?.getAttribute('data-asset-key');
+                        if (rowAssetKey === assetKey) {
+                            const reasonValue = reason || 'NA';
+                            row.setAttribute('data-reason', reasonValue);
+                        }
+                    });
+                    
+                    // Refresh available reasons and filter dropdown
+                    collectAvailableReasons();
+                    populateReasonFilter();
+                    
+                    // Reapply filters to update visible rows
+                    applyFilters();
+                } else {
+                    console.error('Failed to save reason');
+                }
+            } catch (error) {
+                console.error('Error saving reason:', error);
+            }
+        }
+        
+        // Update table counter display
+        // Shows "Showing X entries out of Y total" where X is visible rows and Y is total rows
+        function updateTableCounter(visibleCount) {
+            const counterElement = document.getElementById('tableCounter');
+            if (counterElement) {
+                counterElement.textContent = `Showing ${visibleCount} entries out of ${totalTableCount} total`;
+            }
+        }
+        
+        // Toggle Match Status Filter
+        // Triggered by clicking the "Match Status" column header
+        // Cycles through: ALL → NOT MATCHED → MATCHED → ALL (repeat)
+        function toggleMatchStatusFilter() {
+            // Cycle through filter states: 0 → 1 → 2 → 0
+            matchStatusFilterState = (matchStatusFilterState + 1) % 3;
+            
+            // Update reason column visibility based on filter state
+            updateReasonColumnVisibility();
+            
+            // Apply combined filters (both Match Status and Match Type work together)
+            applyFilters();
+            
+            // Update visual indicator in column header
+            updateFilterIndicator();
+        }
+        
+        // Toggle Match Type Filter
+        // Triggered by clicking the "Match Type" column header
+        // Cycles through: ALL → IP → HostName → Normalized → NONE → ALL (repeat)
+        function toggleMatchTypeFilter() {
+            // Cycle through filter states: 0 → 1 → 2 → 3 → 4 → 0
+            matchTypeFilterState = (matchTypeFilterState + 1) % 5;
+            
+            // Apply combined filters (both Match Status and Match Type work together)
+            applyFilters();
+            
+            // Update visual indicator in column header
+            updateMatchTypeFilterIndicator();
+        }
+        
+        // Apply combined filters (Match Status + Match Type + Reason)
+        // All filters work together - rows must match all criteria to be shown
+        // Filters table rows client-side without refetching data
+        function applyFilters() {
+            const rows = document.querySelectorAll('#tableBody tr');
+            
+            // Match Type filter values mapping
+            // Supports both uppercase (PAM/EDR/Qualys) and mixed case (Netwrix) values
+            // State 0: ALL, State 1: IP, State 2: HostName, State 3: Normalized, State 4: NONE
+            const matchTypeValues = ['ALL', 'IP', 'HostName', 'Normalized', 'NONE'];
+            // Also support uppercase variants for other tools
+            const matchTypeValuesUpper = ['ALL', 'IP', 'HOSTNAME', 'NORMALIZED', 'NONE'];
+            
+            let visibleCount = 0;
+            
+            rows.forEach(row => {
+                const matchStatus = row.getAttribute('data-match-status');
+                const matchType = row.getAttribute('data-match-type');
+                const reason = row.getAttribute('data-reason') || 'NA';
+                
+                // Remove any existing filter-hidden class
+                row.classList.remove('filter-hidden');
+                
+                let shouldHide = false;
+                
+                // Apply Match Status filter
+                if (matchStatusFilterState === 1) {
+                    // Show only NOT MATCHED
+                    if (matchStatus !== 'NOT MATCHED') {
+                        shouldHide = true;
+                    }
+                } else if (matchStatusFilterState === 2) {
+                    // Show only MATCHED
+                    if (matchStatus !== 'MATCHED') {
+                        shouldHide = true;
+                    }
+                }
+                // State 0: Show all (no filtering)
+                
+                // Apply Match Type filter (only if Match Status filter didn't already hide it)
+                // Use exact comparison: row.match_type === selectedFilter
+                if (!shouldHide && matchTypeFilterState !== 0) {
+                    const targetMatchType = matchTypeValues[matchTypeFilterState];
+                    const targetMatchTypeUpper = matchTypeValuesUpper[matchTypeFilterState];
+                    // Exact comparison: check both standardized (Netwrix) and uppercase (other tools) values
+                    if (matchType !== targetMatchType && matchType !== targetMatchTypeUpper) {
+                        shouldHide = true;
+                    }
+                }
+                // State 0: Show all (no filtering)
+                
+                // Apply Reason filter (only if previous filters didn't already hide it)
+                if (!shouldHide && reasonFilterValue !== 'All') {
+                    // Normalize reason value: blank/null becomes "NA"
+                    const normalizedReason = reason || 'NA';
+                    if (normalizedReason !== reasonFilterValue) {
+                        shouldHide = true;
+                    }
+                }
+                // "All" means no filtering by reason
+                
+                // Hide row if it doesn't match filter criteria
+                if (shouldHide) {
+                    row.classList.add('filter-hidden');
+                } else {
+                    // Count visible rows (excluding placeholder rows)
+                    if (row.querySelector('td') && !row.querySelector('td').hasAttribute('colspan')) {
+                        visibleCount++;
+                    }
+                }
+            });
+            
+            // Reapply IP search filter if active
+            applyIPSearchFilter();
+            
+            // Update table counter with visible count
+            updateTableCounter(visibleCount);
+        }
+        
+        // Update filter indicator in column header
+        // Shows current filter state: (ALL), (NOT MATCHED), or (MATCHED)
+        function updateFilterIndicator() {
+            const filterIndicator = document.getElementById('filterIndicator');
+            
+            // Remove all filter state classes
+            filterIndicator.classList.remove('filter-all', 'filter-not-matched', 'filter-matched');
+            
+            // Update indicator based on current filter state
+            switch (matchStatusFilterState) {
+                case 0:
+                    filterIndicator.textContent = '(ALL)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+                case 1:
+                    filterIndicator.textContent = '(NOT MATCHED)';
+                    filterIndicator.classList.add('filter-not-matched');
+                    break;
+                case 2:
+                    filterIndicator.textContent = '(MATCHED)';
+                    filterIndicator.classList.add('filter-matched');
+                    break;
+            }
+        }
+        
+        // Update Match Type filter indicator in column header
+        // Shows current filter state: (ALL), (IP), (HostName), (Normalized), or (NONE)
+        function updateMatchTypeFilterIndicator() {
+            const filterIndicator = document.getElementById('matchTypeFilterIndicator');
+            
+            // Remove all filter state classes
+            filterIndicator.classList.remove('filter-all', 'filter-not-matched', 'filter-matched');
+            
+            // Update indicator based on current filter state
+            switch (matchTypeFilterState) {
+                case 0:
+                    filterIndicator.textContent = '(ALL)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+                case 1:
+                    filterIndicator.textContent = '(IP)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+                case 2:
+                    filterIndicator.textContent = '(HostName)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+                case 3:
+                    filterIndicator.textContent = '(Normalized)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+                case 4:
+                    filterIndicator.textContent = '(NONE)';
+                    filterIndicator.classList.add('filter-all');
+                    break;
+            }
+        }
+        
+        // Setup IP search input filter
+        function setupIPSearchFilter() {
+            const ipSearchInput = document.getElementById("ipSearchInput");
+            if (!ipSearchInput) return;
+            
+            ipSearchInput.addEventListener("keyup", function() {
+                applyIPSearchFilter();
+            });
+        }
+        
+        // Apply IP search filter (works alongside existing filters)
+        function applyIPSearchFilter() {
+            const ipSearchInput = document.getElementById("ipSearchInput");
+            if (!ipSearchInput) return;
+            
+            const filter = ipSearchInput.value.toLowerCase();
+            const rows = document.querySelectorAll("#detailsTable tbody tr");
+
+            rows.forEach(row => {
+                // Skip rows that are already hidden by other filters
+                if (row.classList.contains('filter-hidden')) {
+                    row.style.display = 'none';
+                    return;
+                }
+                
+                // Skip placeholder rows
+                const cells = row.querySelectorAll('td');
+                if (cells.length === 0 || cells[0].hasAttribute('colspan')) {
+                    return;
+                }
+                
+                const ipCell = row.querySelector("td:nth-child(2)"); // IP Address column
+                if (ipCell) {
+                    const ipText = ipCell.textContent.toLowerCase();
+                    // Only filter visible rows - hide if IP doesn't match
+                    row.style.display = ipText.includes(filter) ? "" : "none";
+                }
+            });
+            
+            // Update counter after IP filtering
+            const allRows = Array.from(document.querySelectorAll("#detailsTable tbody tr"));
+            const visibleRows = allRows.filter(row => {
+                // Skip placeholder rows
+                const cells = row.querySelectorAll('td');
+                if (cells.length === 0 || cells[0].hasAttribute('colspan')) {
+                    return false;
+                }
+                // Count only rows that are not hidden by any filter
+                return row.style.display !== "none" && !row.classList.contains('filter-hidden');
+            }).length;
+            
+            const totalRows = allRows.filter(row => {
+                // Count total rows excluding placeholders
+                const cells = row.querySelectorAll('td');
+                return cells.length > 0 && !cells[0].hasAttribute('colspan');
+            }).length;
+            
+            const counterElement = document.getElementById('tableCounter');
+            if (counterElement) {
+                counterElement.textContent = `Showing ${visibleRows} entries out of ${totalRows} total`;
+            }
+        }
+
+        // Show error message
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        // Export filtered table data
+        async function exportFilteredData() {
+            if (!currentToolName || !currentTableData) {
+                showError('No data available to export');
+                return;
+            }
+
+            try {
+                // Get all visible (non-filtered) table rows
+                const rows = document.querySelectorAll('#tableBody tr:not(.filter-hidden)');
+                
+                if (rows.length === 0) {
+                    showError('No filtered data to export');
+                    return;
+                }
+
+                // Extract data from visible rows
+                const exportData = [];
+                rows.forEach(row => {
+                    // Skip placeholder rows
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length < 5) return;
+
+                    const showEnv = currentToolName === 'SERVERS_APR26';
+                    const showOverall = (currentToolName === 'OVERALL' || currentToolName === 'SERVERS_APR26');
+
+                    // Extract data from cells
+                    const hostname = cells[0].textContent.trim();
+                    const ipAddress = cells[1].textContent.trim();
+                    const matchStatus = cells[2].querySelector('.status-badge')?.textContent.trim() || '';
+                    const matchType = cells[3].querySelector('.match-type')?.textContent.trim() || '';
+                    const matchedHost = cells[4].textContent.trim();
+                    const environment = showEnv ? (cells[showOverall ? 10 : 5]?.textContent.trim() || '') : '';
+
+                    // OVERALL tool columns (YES/NO)
+                    const pam = showOverall ? (cells[5]?.textContent.trim() || '') : '';
+                    const edr = showOverall ? (cells[6]?.textContent.trim() || '') : '';
+                    const qualys = showOverall ? (cells[7]?.textContent.trim() || '') : '';
+                    const cmdb = showOverall ? (cells[8]?.textContent.trim() || '') : '';
+                    const netwrix = showOverall ? (cells[9]?.textContent.trim() || '') : '';
+                    
+                    // Get reason from dropdown if it exists
+                    const reasonCellIdx = showOverall ? 10 : (showEnv ? 6 : 5);
+                    const reasonSelect = cells[reasonCellIdx]?.querySelector('.reason-select');
+                    const reason = reasonSelect ? reasonSelect.value : (cells[reasonCellIdx]?.textContent.trim() === '-' ? '' : cells[reasonCellIdx]?.textContent.trim() || '');
+
+                    exportData.push({
+                        hostname: hostname === 'N/A' ? '' : hostname,
+                        ip_address: ipAddress === 'N/A' ? '' : ipAddress,
+                        environment: environment === 'N/A' ? '' : environment,
+                        pam,
+                        edr,
+                        qualys,
+                        cmdb,
+                        netwrix,
+                        match_status: matchStatus,
+                        match_type: matchType,
+                        matched_siem_log_host: matchedHost === 'N/A' ? '' : matchedHost,
+                        reason: reason || ''
+                    });
+                });
+
+                // Send to export endpoint
+                const response = await fetch(`${API_BASE_URL}/export`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        tool: currentToolName,
+                        data: exportData
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Export failed: ${response.status}`);
+                }
+
+                // Get filename from Content-Disposition header
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = `${currentToolName}_export.xlsx`;
+                if (contentDisposition) {
+                    const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+                    if (filenameMatch && filenameMatch[1]) {
+                        filename = filenameMatch[1];
+                    }
+                }
+
+                // Convert response to blob
+                const blob = await response.blob();
+                
+                // Ensure blob type is Excel
+                const excelBlob = new Blob([blob], { 
+                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+                });
+                
+                // Create download link and trigger download
+                const url = window.URL.createObjectURL(excelBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+
+            } catch (error) {
+                console.error('Export error:', error);
+                showError('Failed to export data: ' + error.message);
+            }
+        }
+
+        // Initialize on page load
+        initDashboard();
+    </script>
+</body>
+</html>
